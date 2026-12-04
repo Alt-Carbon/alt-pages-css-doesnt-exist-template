@@ -1,0 +1,126 @@
+---
+// The home page is the whole site, top to bottom, in the order a researcher's homepage has always
+// had: name and photo, Contact, About, Work, Research, Writing, Reading, Now, the owner's own pages,
+// then when it was last updated. A part that is switched off, or empty, is left out.
+import Plain from "../layouts/Plain.astro";
+import { about, day, freshness, inline, markMe, now, ownPages, reading, research, shown, site, whereIs, writing, writingPage, years } from "../lib/content";
+
+const on = await shown();
+const posts = on.has("writing") ? await writing() : [];
+const mine = (await ownPages()).filter((p) => p.data.show);
+const updated = await freshness();
+const ext = { target: "_blank", rel: "noopener noreferrer" };
+// Email shows as "Email: address"; every other link by its label, one per line.
+const email = site.social.find((l) => /^mailto:/i.test(l.url));
+const links = site.social.filter((l) => l !== email && l.url.trim());
+// Live parts, filled in by the script below: posts from Medium or Substack, and the Goodreads shelf.
+const live = { hide: writingPage.hide, writing: on.has("writing"), reading: on.has("reading") };
+---
+<Plain rss={on.has("writing")}>
+<h1 data-field="site.name">{site.name}</h1>
+{site.photo && <img src={site.photo} alt={site.name} height="160" data-field="site.photo">}
+{site.oneLiner && <p data-field="site.oneLiner">{site.oneLiner}</p>}
+
+<h2>Contact</h2>
+<p>
+  {site.place && <><span data-field="site.place">{site.place}</span><br></>}
+  {email && <>Email: <a href={email.url}>{email.url.replace(/^mailto:/i, "")}</a><br></>}
+  {links.map((l) => <><a href={l.url} {...(/^https?:/.test(l.url) ? ext : {})}>{l.label}</a><br></>)}
+  {on.has("about") && about.cv && <><a href={about.cv}>CV (PDF)</a><br></>}
+</p>
+{on.has("about") && about.facts.length > 0 && (
+  <p data-field="about.facts">{about.facts.map((f) => <>{f.label}: <Fragment set:html={inline(f.value)} /><br></>)}</p>
+)}
+
+{on.has("about") && (
+  <>
+    <h2>About</h2>
+    {about.paragraphs.map((p) => <p data-field="about.paragraphs"><Fragment set:html={inline(p)} /></p>)}
+    {!email && about.contact && <p data-field="about.contact"><Fragment set:html={inline(about.contact)} /></p>}
+    {about.experience.length > 0 && (
+      <>
+        <h2>Work</h2>
+        <ul data-field="about.experience">
+          {about.experience.map((e) => (
+            <li>
+              <strong>{e.role}</strong>, {e.orgUrl ? <a href={e.orgUrl} {...ext}>{e.org}</a> : e.org} ({years(e)})
+              {e.summary && <><br>{e.summary}</>}
+            </li>
+          ))}
+        </ul>
+      </>
+    )}
+  </>
+)}
+
+{on.has("research") && (
+  <>
+    <h2>Research</h2>
+    {research.intro && <p data-field="research.intro"><Fragment set:html={inline(research.intro)} /></p>}
+    <ul data-field="research.items">
+      {research.items.map((r) => (
+        <li>
+          <p>
+            <strong>{r.url ? <a href={r.url} {...ext}>{r.title}</a> : r.title}</strong><br>
+            {r.authors && <><Fragment set:html={markMe(r.authors)} /><br></>}
+            <strong>{[r.venue, r.year].filter(Boolean).join(" ")}</strong>{r.kind && r.kind !== "Paper" && <> ({r.kind.toLowerCase()})</>}
+            {r.note && <><br><Fragment set:html={inline(r.note)} /></>}
+            {r.links.length > 0 && <><br>{r.links.map((l, i) => <>{i > 0 && " | "}<a href={l.url} {...ext}>{l.label.toLowerCase()}</a></>)}</>}
+          </p>
+        </li>
+      ))}
+    </ul>
+  </>
+)}
+
+{on.has("writing") && (
+  <>
+    <h2>Writing</h2>
+    {writingPage.intro && <p data-field="writing_page.intro"><Fragment set:html={inline(writingPage.intro)} /></p>}
+    <ul id="writing">
+      {posts.map((p) => (
+        <li data-field={`writing:${p.id}`} data-date={p.data.date.toISOString().slice(0, 10)}>
+          {p.data.link
+            ? <><a href={p.data.link} {...ext}>{p.data.title}</a> ({whereIs(p.data.link)}, {day(p.data.date)})</>
+            : <><a href={`/writing/${p.id}`}>{p.data.title}</a> ({day(p.data.date)})</>}
+        </li>
+      ))}
+    </ul>
+  </>
+)}
+
+{on.has("reading") && (
+  <>
+    <h2>Reading</h2>
+    {reading.intro && <p data-field="reading.intro"><Fragment set:html={inline(reading.intro)} /></p>}
+    <ul id="reading"><li>…</li></ul>
+    <noscript>{site.goodreads ? <p><a href={site.goodreads}>My books on Goodreads</a></p> : <p>The list of books needs JavaScript.</p>}</noscript>
+  </>
+)}
+
+{on.has("now") && (
+  <>
+    <h2>Now</h2>
+    <p>As of {day(now.updated)}:</p>
+    {now.groups.map((g) => (
+      <>
+        <h3>{g.heading}</h3>
+        <ul data-field="now.groups">{g.items.map((i) => <li><Fragment set:html={inline(i)} /></li>)}</ul>
+      </>
+    ))}
+  </>
+)}
+
+{mine.length > 0 && (
+  <>
+    <h2>Other</h2>
+    <ul>{mine.map((p) => <li data-field={`pages:${p.id}`}><a href={`/${p.id}`}>{p.data.title}</a>{p.data.description && <>: {p.data.description}</>}</li>)}</ul>
+  </>
+)}
+
+<hr>
+<p>Last updated {day(updated.date)}.</p>
+
+<script type="application/json" id="live" set:html={JSON.stringify(live).replace(/</g, "\\u003c")} />
+<script>import "../scripts/live";</script>
+</Plain>

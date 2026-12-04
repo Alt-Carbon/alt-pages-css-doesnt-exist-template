@@ -1,0 +1,23 @@
+---
+// An essay on its own page: a way back, the title, the date, the text. Pieces published elsewhere
+// have no page here; the home page links to them directly.
+import { render } from "astro:content";
+import Plain from "../../layouts/Plain.astro";
+import { day, site, summary, switchedOff, writing } from "../../lib/content";
+
+export async function getStaticPaths() {
+  const posts = await writing();
+  return posts.filter((p) => !p.data.link).map((p) => ({ params: { slug: p.id }, props: { post: p } }));
+}
+const { post } = Astro.props;
+const { Content } = await render(post);
+const words = (post.body || "").split(/\s+/).filter(Boolean).length;
+---
+<Plain title={post.data.title} description={summary(post)} image={`/og/writing/${post.id}.png`} kind="article" date={post.data.date} off={switchedOff("writing")} rss>
+<p><a href="/">← {site.name}</a></p>
+<h1 data-field={`writing:${post.id}.title`}>{post.data.title}</h1>
+<p>{day(post.data.date)} · {words.toLocaleString("en")} words</p>
+<Content />
+<hr>
+<p><a href="/">← {site.name}</a></p>
+</Plain>

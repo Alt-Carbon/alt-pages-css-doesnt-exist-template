@@ -1,0 +1,72 @@
+---
+// CSS doesn't exist: the whole site is HTML in the browser's own defaults. No stylesheet, no fonts,
+// no colours of our own: Times, blue links, bullets, as a page looked in 1996 and still reads today.
+// The home page is everything, top to bottom; each essay and each of the owner's pages has its own
+// plain page with a way back. The one script fills in what changes without a rebuild (posts from
+// Medium or Substack, the Goodreads shelf) as plain list items. The owner can still add styles of
+// their own in content/custom.css ("Change the look" in the editor); it is empty to begin with.
+//
+// A part switched off in the editor leaves the page, and an address of its that is still built
+// carries the alt-pages-off marker, so the Worker answers "not found" (src/worker/off.js).
+import { about, currentRole, origin, owner, repo, site, template } from "../lib/content";
+
+interface Props {
+  title?: string;        // this page's own title (an essay, one of the owner's pages); none for home
+  description?: string;
+  image?: string;        // its link-preview image
+  kind?: "home" | "article" | "page";
+  date?: Date;           // an essay's date, for search engines
+  off?: boolean;         // a switched-off part's address: noindex, and the Worker says not found
+  rss?: boolean;
+}
+const { title, description, image, kind = "home", date, off = false, rss = false } = Astro.props;
+
+const host = origin(Astro.url);
+const path = Astro.url.pathname.replace(/\.html$/, "").replace(/\/index$/, "/") || "/";
+const full = title ? `${title} · ${site.name}` : site.name;
+const desc = description ?? site.oneLiner;
+const img = host + (image ?? "/og/home.png");
+const sameAs = site.social.map((l) => l.url).filter((u) => /^https?:/.test(u));
+const bio = about.show;
+const person = { "@type": "Person", name: site.name, url: host + "/", ...(site.photo && { image: host + site.photo }), ...(bio && currentRole ? { jobTitle: currentRole.role, worksFor: { "@type": "Organization", name: currentRole.org } } : {}), ...(sameAs.length && { sameAs }) };
+const ld = kind === "article"
+  ? { "@context": "https://schema.org", "@type": "BlogPosting", headline: title, description: desc, url: host + path, image: img, ...(date && { datePublished: date.toISOString().slice(0, 10) }), author: person }
+  : kind === "page"
+  ? { "@context": "https://schema.org", "@type": "WebPage", name: title, description: desc, url: host + path, author: person }
+  : { "@context": "https://schema.org", "@type": "ProfilePage", url: host + "/", mainEntity: person };
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{full}</title>
+<meta name="description" content={desc}>
+<meta name="author" content={site.name}>
+{off && <meta name="robots" content="noindex">}
+{off && <meta name="alt-pages-off" content="">}
+<link rel="canonical" href={host + path}>
+<meta property="og:site_name" content={site.name}>
+<meta property="og:title" content={title ?? site.name}>
+<meta property="og:description" content={desc}>
+<meta property="og:type" content={kind === "article" ? "article" : "website"}>
+<meta property="og:url" content={host + path}>
+<meta property="og:image" content={img}>
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+{rss && <link rel="alternate" type="application/rss+xml" href="/rss.xml" title={`${site.name}: writing`}>}
+<link rel="sitemap" type="application/xml" href="/sitemap.xml">
+<script type="application/ld+json" set:html={JSON.stringify(ld).replace(/</g, "\\u003c")} />
+<meta name="portfolio-template" content={`${template.name}@${template.version}`}>
+{owner && <meta name="portfolio-owner" content={owner}>}
+{repo && <meta name="portfolio-repo" content={repo}>}
+</head>
+<body>
+<!-- The owner's content/custom.css, empty unless they add styles of their own in the editor. -->
+<link rel="stylesheet" href="/custom.css">
+<slot />
+</body>
+</html>
